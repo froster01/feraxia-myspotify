@@ -5,6 +5,7 @@ import (
 	"log"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -13,9 +14,16 @@ import (
 	"vinyl/internal/spotify"
 )
 
+// SpotifyOnly keeps track metadata away from external lyric providers.
+var SpotifyOnly atomic.Bool
+
 func trackLyrics(track spotify.Track) []lyrics.Line {
 	if track.Episode {
 		return episodeLyrics(track, transcriptOf)
+	}
+	if SpotifyOnly.Load() {
+		lrc, _ := spotify.Lyrics(track.ID)
+		return lyrics.Build(lrc, "", "")
 	}
 	lines := findLyrics(track, spotify.Lyrics, func(t spotify.Track) (string, string, error) {
 		return lookupByNames(t, spotify.Decorate, func(t spotify.Track) (string, string, error) {

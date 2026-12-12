@@ -54,7 +54,8 @@ const (
 // Player plays a queue of tracks. Its methods run on the main thread;
 // loading happens on goroutines, whose results post brings back there.
 type Player struct {
-	post func(func())
+	licenseStatus int
+	post          func(func())
 	// Web plays what loads; without it, as in tests, nothing does.
 	Web    *Web
 	Cache  *Cache
@@ -358,6 +359,7 @@ func (p *Player) ended() {
 				p.sync()
 				return
 			}
+			p.licenseStatus = licence
 			p.failed(msg, licence, wait)
 			return
 		}
@@ -928,6 +930,8 @@ func (p *Player) Loading() bool { return p.loading || p.awaiting }
 
 // Ready reports whether the current track has loaded, to play.
 func (p *Player) Ready() bool { return p.out != nil }
+
+func (p *Player) LicenseStatus() int { return p.licenseStatus }
 
 // Err returns why the current track did not play, or "".
 func (p *Player) Err() string { return l10n.T(p.err) }
@@ -1668,6 +1672,7 @@ func (p *Player) cue(at int, play bool, from time.Duration) (int, spotify.Track)
 		p.flaky = 0
 	}
 	p.track = &t
+	p.licenseStatus = 0
 	p.loading, p.playing, p.err = false, play, ""
 	p.media = nil
 	p.awaiting, p.waiting = false, false
@@ -1723,6 +1728,11 @@ func (p *Player) ReloadLyrics() {
 		return
 	}
 	p.lyricsTW = tw
+	p.RefreshLyrics()
+}
+
+// RefreshLyrics also applies a change to external provider consent.
+func (p *Player) RefreshLyrics() {
 	p.lyricsGen++
 	p.ahead.id, p.ahead.lines = "", nil
 	if p.track == nil || p.track.ID == "" {

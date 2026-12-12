@@ -275,6 +275,10 @@ func captureIdentity(ctx context.Context, eval func(context.Context, string) (an
 // openLogin shows the web player's sign-in page, and signs the app in once
 // the listener has.
 func (a *app) openLogin() {
+	a.loginWith(a.signedIn)
+}
+
+func (a *app) loginWith(connected func(*spotify.Profile)) {
 	if qtweb.Enabled() {
 		a.openQtLogin()
 		return
@@ -328,7 +332,7 @@ func (a *app) openLogin() {
 				a.toast = l10n.T("登录失败，请稍后再试")
 				return
 			}
-			a.signedIn(prof)
+			connected(prof)
 		})
 	}()
 }
